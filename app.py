@@ -1,4 +1,4 @@
-﻿import json
+import json
 import gzip
 from pathlib import Path
 
@@ -15,35 +15,35 @@ ZIGBANG_RAW_FILE = BASE_DIR / "data_processed" / "zigbang_combined_standardized.
 MAP_FILE = BASE_DIR / "boundary_emd" / "emd_boundary_join_ready.geojson.gz"
 
 st.set_page_config(
-    page_title="議곌굔蹂??좉퇋 留ㅻЪ ?깆옣 媛?μ꽦 吏??,
-    page_icon="?룧",
+    page_title="조건별 신규 매물 등장 가능성 지도",
+    page_icon="🏠",
     layout="wide"
 )
 
 # ============================================================
-# ?됱긽 湲곗?
+# 색상 기준
 # ============================================================
 COLOR_MAP = {
-    "湲고쉶 留롮?留?鍮좊Ⅸ 寃곗젙 ?꾩슂": "#E74C3C",
-    "?좏깮 媛?μ꽦???믪? 吏??: "#2F80ED",
-    "留ㅻЪ ?쒕Ъ怨?寃쎌웳 鍮좊Ⅸ 吏??: "#8E44AD",
-    "留ㅻЪ ?쒕Ъ吏留?寃???쒓컙 ?덈뒗 吏??: "#D9D9D9",
-    "?쒕낯 遺議?吏??: "#555555",
+    "기회 많지만 빠른 결정 필요": "#E74C3C",
+    "선택 가능성이 높은 지역": "#2F80ED",
+    "매물 드물고 경쟁 빠른 지역": "#8E44AD",
+    "매물 드물지만 검토 시간 있는 지역": "#D9D9D9",
+    "표본 부족 지역": "#555555",
 }
 
 LABEL_ORDER = [
-    "湲고쉶 留롮?留?鍮좊Ⅸ 寃곗젙 ?꾩슂",
-    "?좏깮 媛?μ꽦???믪? 吏??,
-    "留ㅻЪ ?쒕Ъ怨?寃쎌웳 鍮좊Ⅸ 吏??,
-    "留ㅻЪ ?쒕Ъ吏留?寃???쒓컙 ?덈뒗 吏??,
-    "?쒕낯 遺議?吏??,
+    "기회 많지만 빠른 결정 필요",
+    "선택 가능성이 높은 지역",
+    "매물 드물고 경쟁 빠른 지역",
+    "매물 드물지만 검토 시간 있는 지역",
+    "표본 부족 지역",
 ]
 
 PYEONG_TO_M2 = 3.3058
 
 
 # ============================================================
-# 臾몄옄???뺣━
+# 문자열 정리
 # ============================================================
 def clean_text(x):
     if pd.isna(x):
@@ -54,8 +54,8 @@ def clean_text(x):
 def normalize_name(x):
     s = clean_text(x)
     s = s.replace(" ", "")
-    s = s.replace("?", "")
-    s = s.replace("쨌", "")
+    s = s.replace("　", "")
+    s = s.replace("·", "")
     s = s.replace(".", "")
     return s
 
@@ -64,8 +64,8 @@ def clean_sigungu_name(x):
     s = clean_text(x)
 
     prefixes = [
-        "?쒖슱 ", "遺??", "?援?", "?몄쿇 ", "愿묒＜ ", "???", "?몄궛 ", "?몄쥌 ",
-        "寃쎄린 ", "媛뺤썝 ", "異⑸턿 ", "異⑸궓 ", "?꾨턿 ", "?꾨궓 ", "寃쎈턿 ", "寃쎈궓 ", "?쒖＜ "
+        "서울 ", "부산 ", "대구 ", "인천 ", "광주 ", "대전 ", "울산 ", "세종 ",
+        "경기 ", "강원 ", "충북 ", "충남 ", "전북 ", "전남 ", "경북 ", "경남 ", "제주 "
     ]
 
     for p in prefixes:
@@ -121,19 +121,19 @@ def safe_float(x, default=0.0):
 
 
 # ============================================================
-# ?곗씠?곕퀎 ?쒕낯 湲곗?
+# 데이터별 표본 기준
 # ============================================================
 def get_sample_thresholds(data_role):
-    if "吏곷갑" in str(data_role):
+    if "직방" in str(data_role):
         return {
-            "label": "吏곷갑 鍮꾩븘?뚰듃 ?꾪솕 湲곗?",
+            "label": "직방 비아파트 완화 기준",
             "min_condition_listings": 10,
             "min_avg_online_inventory": 5,
             "min_observable_7d": 10,
         }
 
     return {
-        "label": "?ㅼ씠踰??꾪뙆??湲곕낯 湲곗?",
+        "label": "네이버 아파트 기본 기준",
         "min_condition_listings": 30,
         "min_avg_online_inventory": 30,
         "min_observable_7d": 30,
@@ -141,7 +141,7 @@ def get_sample_thresholds(data_role):
 
 
 # ============================================================
-# ?곗씠??遺덈윭?ㅺ린
+# 데이터 불러오기
 # ============================================================
 @st.cache_data
 def load_metrics(file_mtime):
@@ -170,7 +170,7 @@ def load_metrics(file_mtime):
 
 @st.cache_data
 def load_raw_data(data_role, file_mtime):
-    if "吏곷갑" in str(data_role):
+    if "직방" in str(data_role):
         path = ZIGBANG_RAW_FILE
     else:
         path = NAVER_RAW_FILE
@@ -200,9 +200,9 @@ def load_raw_data(data_role, file_mtime):
 
     df = add_region_key(df)
 
-    if "吏곷갑" in str(data_role) and "鍮꾩븘?뚰듃" in str(data_role):
+    if "직방" in str(data_role) and "비아파트" in str(data_role):
         if "listing_type" in df.columns:
-            df = df[df["listing_type"] != "?꾪뙆??].copy()
+            df = df[df["listing_type"] != "아파트"].copy()
 
     return df
 
@@ -220,7 +220,7 @@ def load_map(file_mtime):
 
 
 # ============================================================
-# 異붿쿇 湲곗? ?꾪꽣
+# 추천 기준 필터
 # ============================================================
 def filter_precomputed_metrics(
     df,
@@ -242,7 +242,7 @@ def filter_precomputed_metrics(
 
 
 # ============================================================
-# 吏곸젒 ?낅젰 ?꾪꽣 + 利됱꽍 吏??怨꾩궛
+# 직접 입력 필터 + 즉석 지표 계산
 # ============================================================
 def calculate_custom_metrics(
     raw_df,
@@ -256,10 +256,10 @@ def calculate_custom_metrics(
 ):
     df = raw_df.copy()
 
-    if listing_type != "?꾩껜":
+    if listing_type != "전체":
         df = df[df["listing_type"] == listing_type].copy()
 
-    if trade_type != "?꾩껜":
+    if trade_type != "전체":
         df = df[df["trade_type"] == trade_type].copy()
 
     min_area_m2 = min_pyeong * PYEONG_TO_M2
@@ -378,8 +378,8 @@ def calculate_custom_metrics(
     grouped["data_role"] = data_role
     grouped["listing_type_filter"] = listing_type
     grouped["trade_type_filter"] = trade_type
-    grouped["area_group_filter"] = f"吏곸젒?낅젰 {min_pyeong:g}~{max_pyeong:g}??
-    grouped["price_group_filter"] = f"吏곸젒?낅젰 {min_price_manwon:,}~{max_price_manwon:,}留뚯썝"
+    grouped["area_group_filter"] = f"직접입력 {min_pyeong:g}~{max_pyeong:g}평"
+    grouped["price_group_filter"] = f"직접입력 {min_price_manwon:,}~{max_price_manwon:,}만원"
 
     grouped = grouped.drop(columns=["active_days_sum"])
 
@@ -387,7 +387,7 @@ def calculate_custom_metrics(
 
 
 # ============================================================
-# ?쒕낯 遺議??됱긽 ?щ텇瑜?
+# 표본 부족/색상 재분류
 # ============================================================
 def reclassify_filtered_data(df, thresholds):
     df = df.copy()
@@ -396,37 +396,37 @@ def reclassify_filtered_data(df, thresholds):
     min_avg_online_inventory = thresholds["min_avg_online_inventory"]
     min_observable_7d = thresholds["min_observable_7d"]
 
-    df["sample_reason"] = "遺꾩꽍 媛??
+    df["sample_reason"] = "분석 가능"
 
     df.loc[
         df["condition_listing_count"] < min_condition_listings,
         "sample_reason"
-    ] = f"議곌굔 異⑹” 留ㅻЪ ??{min_condition_listings}媛?誘몃쭔"
+    ] = f"조건 충족 매물 수 {min_condition_listings}개 미만"
 
     df.loc[
         df["avg_online_inventory"] < min_avg_online_inventory,
         "sample_reason"
-    ] = f"?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??{min_avg_online_inventory}媛?誘몃쭔"
+    ] = f"평균 기존 온라인 매물 수 {min_avg_online_inventory}개 미만"
 
     df.loc[
         df["observable_7d_count"] < min_observable_7d,
         "sample_reason"
-    ] = f"7??愿痢?媛??留ㅻЪ ??{min_observable_7d}媛?誘몃쭔"
+    ] = f"7일 관측 가능 매물 수 {min_observable_7d}개 미만"
 
     df["sample_status"] = np.where(
-        df["sample_reason"] == "遺꾩꽍 媛??,
-        "遺꾩꽍 媛??,
-        "?쒕낯 遺議?
+        df["sample_reason"] == "분석 가능",
+        "분석 가능",
+        "표본 부족"
     )
 
-    df["opportunity_level"] = "?댁꽍 二쇱쓽"
-    df["competition_level"] = "?댁꽍 二쇱쓽"
-    df["map_label"] = "?쒕낯 遺議?吏??
+    df["opportunity_level"] = "해석 주의"
+    df["competition_level"] = "해석 주의"
+    df["map_label"] = "표본 부족 지역"
     df["map_color_type"] = "sample_low"
     df["map_color_hex"] = "#555555"
 
     valid = (
-        (df["sample_status"] == "遺꾩꽍 媛??)
+        (df["sample_status"] == "분석 가능")
         & df["new_per_100_existing_weekly"].notna()
         & df["disappeared_within_7d_pct"].notna()
         & np.isfinite(df["new_per_100_existing_weekly"])
@@ -441,53 +441,53 @@ def reclassify_filtered_data(df, thresholds):
 
     df.loc[valid, "opportunity_level"] = np.where(
         df.loc[valid, "new_per_100_existing_weekly"] >= opportunity_median,
-        "?믪쓬",
-        "??쓬"
+        "높음",
+        "낮음"
     )
 
     df.loc[valid, "competition_level"] = np.where(
         df.loc[valid, "disappeared_within_7d_pct"] >= competition_median,
-        "?믪쓬",
-        "??쓬"
+        "높음",
+        "낮음"
     )
 
     red = (
         valid
-        & (df["opportunity_level"] == "?믪쓬")
-        & (df["competition_level"] == "?믪쓬")
+        & (df["opportunity_level"] == "높음")
+        & (df["competition_level"] == "높음")
     )
 
     blue = (
         valid
-        & (df["opportunity_level"] == "?믪쓬")
-        & (df["competition_level"] == "??쓬")
+        & (df["opportunity_level"] == "높음")
+        & (df["competition_level"] == "낮음")
     )
 
     purple = (
         valid
-        & (df["opportunity_level"] == "??쓬")
-        & (df["competition_level"] == "?믪쓬")
+        & (df["opportunity_level"] == "낮음")
+        & (df["competition_level"] == "높음")
     )
 
     light_gray = (
         valid
-        & (df["opportunity_level"] == "??쓬")
-        & (df["competition_level"] == "??쓬")
+        & (df["opportunity_level"] == "낮음")
+        & (df["competition_level"] == "낮음")
     )
 
-    df.loc[red, "map_label"] = "湲고쉶 留롮?留?鍮좊Ⅸ 寃곗젙 ?꾩슂"
+    df.loc[red, "map_label"] = "기회 많지만 빠른 결정 필요"
     df.loc[red, "map_color_type"] = "red"
     df.loc[red, "map_color_hex"] = "#E74C3C"
 
-    df.loc[blue, "map_label"] = "?좏깮 媛?μ꽦???믪? 吏??
+    df.loc[blue, "map_label"] = "선택 가능성이 높은 지역"
     df.loc[blue, "map_color_type"] = "blue"
     df.loc[blue, "map_color_hex"] = "#2F80ED"
 
-    df.loc[purple, "map_label"] = "留ㅻЪ ?쒕Ъ怨?寃쎌웳 鍮좊Ⅸ 吏??
+    df.loc[purple, "map_label"] = "매물 드물고 경쟁 빠른 지역"
     df.loc[purple, "map_color_type"] = "purple"
     df.loc[purple, "map_color_hex"] = "#8E44AD"
 
-    df.loc[light_gray, "map_label"] = "留ㅻЪ ?쒕Ъ吏留?寃???쒓컙 ?덈뒗 吏??
+    df.loc[light_gray, "map_label"] = "매물 드물지만 검토 시간 있는 지역"
     df.loc[light_gray, "map_color_type"] = "light_gray"
     df.loc[light_gray, "map_color_hex"] = "#D9D9D9"
 
@@ -495,11 +495,11 @@ def reclassify_filtered_data(df, thresholds):
 
 
 # ============================================================
-# 吏??留뚮뱾湲?
+# 지도 만들기
 # ============================================================
 def make_color_badge(label):
     color = COLOR_MAP.get(label, "#999999")
-    text_color = "black" if label == "留ㅻЪ ?쒕Ъ吏留?寃???쒓컙 ?덈뒗 吏?? else "white"
+    text_color = "black" if label == "매물 드물지만 검토 시간 있는 지역" else "white"
 
     return (
         f"<span style='background-color:{color}; color:{text_color}; "
@@ -512,7 +512,7 @@ def make_map_geojson(boundary_geojson, filtered_df, show_sample_low=True):
     metric_df = filtered_df.copy()
 
     if not show_sample_low:
-        metric_df = metric_df[metric_df["sample_status"] == "遺꾩꽍 媛??].copy()
+        metric_df = metric_df[metric_df["sample_status"] == "분석 가능"].copy()
 
     metric_df = metric_df.drop_duplicates("region_key")
 
@@ -590,14 +590,14 @@ def show_pydeck_map(map_geojson):
     tooltip = {
         "html": """
         <b>{region_dong}</b><br/>
-        ?좏삎: {map_label}<br/>
-        ?쒕낯 ?곹깭: {sample_status}<br/>
-        ?쒕낯 ?ъ쑀: {sample_reason}<br/>
-        議곌굔 異⑹” 留ㅻЪ ?? {condition_listing_count}<br/>
-        ?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ?? {avg_online_inventory}<br/>
-        二쇰떦 ?좉퇋 留ㅻЪ ?? {weekly_new_count}<br/>
-        100嫄대떦 二쇰떦 ?좉퇋 ?깆옣: {new_per_100_existing_weekly}<br/>
-        7???대궡 ?뚮㈇ 鍮꾩쑉: {disappeared_within_7d_pct}%
+        유형: {map_label}<br/>
+        표본 상태: {sample_status}<br/>
+        표본 사유: {sample_reason}<br/>
+        조건 충족 매물 수: {condition_listing_count}<br/>
+        평균 기존 온라인 매물 수: {avg_online_inventory}<br/>
+        주당 신규 매물 수: {weekly_new_count}<br/>
+        100건당 주당 신규 등장: {new_per_100_existing_weekly}<br/>
+        7일 이내 소멸 비율: {disappeared_within_7d_pct}%
         """,
         "style": {
             "backgroundColor": "white",
@@ -617,77 +617,77 @@ def show_pydeck_map(map_geojson):
 
 
 # ============================================================
-# ???쒖옉
+# 앱 시작
 # ============================================================
 if not METRICS_FILE.exists():
-    st.error(f"吏???뚯씪???놁뒿?덈떎: {METRICS_FILE}")
+    st.error(f"지표 파일이 없습니다: {METRICS_FILE}")
     st.stop()
 
 if not MAP_FILE.exists():
-    st.error(f"吏???뚯씪???놁뒿?덈떎: {MAP_FILE}")
-    st.info("癒쇱? 04_make_emd_join_ready.py瑜??ㅽ뻾?댁꽌 emd_boundary_join_ready.geojson??留뚮뱾?댁빞 ?⑸땲??")
+    st.error(f"지도 파일이 없습니다: {MAP_FILE}")
+    st.info("먼저 04_make_emd_join_ready.py를 실행해서 emd_boundary_join_ready.geojson을 만들어야 합니다.")
     st.stop()
 
 metrics_df = load_metrics(METRICS_FILE.stat().st_mtime)
 boundary_geojson = load_map(MAP_FILE.stat().st_mtime)
 
-st.title("?룧 議곌굔蹂??좉퇋 留ㅻЪ ?깆옣 媛?μ꽦 吏??)
+st.title("🏠 조건별 신규 매물 등장 가능성 지도")
 st.caption(
-    "珥덈낫?먮뒗 異붿쿇 硫댁쟻?쨌媛寃⑸?瑜??좏깮?섍퀬, 援ъ껜?곸씤 議곌굔???덈뒗 ?ъ슜?먮뒗 ?됱닔? 媛寃⑹쓣 吏곸젒 ?낅젰?????덉뒿?덈떎."
+    "초보자는 추천 면적대·가격대를 선택하고, 구체적인 조건이 있는 사용자는 평수와 가격을 직접 입력할 수 있습니다."
 )
 
 # ============================================================
-# ?ъ씠?쒕컮
+# 사이드바
 # ============================================================
-st.sidebar.header("議곌굔 ?좏깮")
+st.sidebar.header("조건 선택")
 
 data_role = st.sidebar.selectbox(
-    "遺꾩꽍 ?곗씠??,
+    "분석 데이터",
     sorted(metrics_df["data_role"].dropna().unique())
 )
 
 thresholds = get_sample_thresholds(data_role)
 
 condition_mode = st.sidebar.radio(
-    "議곌굔 ?낅젰 諛⑹떇",
-    ["異붿쿇 湲곗? ?ъ슜", "?됱닔쨌媛寃?吏곸젒 ?낅젰"],
+    "조건 입력 방식",
+    ["추천 기준 사용", "평수·가격 직접 입력"],
     index=0
 )
 
 st.sidebar.caption(
-    "異붿쿇 湲곗?? 泥섏쓬 吏묒쓣 援ы븯???ъ슜?먮? ?꾪븳 媛꾨떒 ?좏깮 諛⑹떇?닿퀬, "
-    "吏곸젒 ?낅젰? ?먰븯???됱닔? ?덉궛???뚭퀬 ?덈뒗 ?ъ슜?먮? ?꾪븳 諛⑹떇?낅땲??"
+    "추천 기준은 처음 집을 구하는 사용자를 위한 간단 선택 방식이고, "
+    "직접 입력은 원하는 평수와 예산을 알고 있는 사용자를 위한 방식입니다."
 )
 
 # ============================================================
-# 異붿쿇 湲곗? 紐⑤뱶
+# 추천 기준 모드
 # ============================================================
-if condition_mode == "異붿쿇 湲곗? ?ъ슜":
+if condition_mode == "추천 기준 사용":
     role_df = metrics_df[metrics_df["data_role"] == data_role].copy()
 
     listing_type = st.sidebar.selectbox(
-        "留ㅻЪ?좏삎",
+        "매물유형",
         sorted(role_df["listing_type_filter"].dropna().unique())
     )
 
     type_df = role_df[role_df["listing_type_filter"] == listing_type].copy()
 
     trade_type = st.sidebar.selectbox(
-        "嫄곕옒?좏삎",
+        "거래유형",
         sorted(type_df["trade_type_filter"].dropna().unique())
     )
 
     trade_df = type_df[type_df["trade_type_filter"] == trade_type].copy()
 
     area_group = st.sidebar.selectbox(
-        "異붿쿇 硫댁쟻?",
+        "추천 면적대",
         sorted(trade_df["area_group_filter"].dropna().unique())
     )
 
     area_df = trade_df[trade_df["area_group_filter"] == area_group].copy()
 
     price_group = st.sidebar.selectbox(
-        "異붿쿇 媛寃⑸?",
+        "추천 가격대",
         sorted(area_df["price_group_filter"].dropna().unique())
     )
 
@@ -706,44 +706,44 @@ if condition_mode == "異붿쿇 湲곗? ?ъ슜":
     )
 
 # ============================================================
-# 吏곸젒 ?낅젰 紐⑤뱶
+# 직접 입력 모드
 # ============================================================
 else:
-    raw_file = ZIGBANG_RAW_FILE if "吏곷갑" in data_role else NAVER_RAW_FILE
+    raw_file = ZIGBANG_RAW_FILE if "직방" in data_role else NAVER_RAW_FILE
 
     if not raw_file.exists():
-        st.error(f"?먮낯 ?쒖????뚯씪???놁뒿?덈떎: {raw_file}")
+        st.error(f"원본 표준화 파일이 없습니다: {raw_file}")
         st.stop()
 
     raw_df = load_raw_data(data_role, raw_file.stat().st_mtime)
 
-    listing_choices = ["?꾩껜"] + sorted(raw_df["listing_type"].dropna().unique())
+    listing_choices = ["전체"] + sorted(raw_df["listing_type"].dropna().unique())
 
     listing_type = st.sidebar.selectbox(
-        "留ㅻЪ?좏삎",
+        "매물유형",
         listing_choices
     )
 
     raw_for_trade = raw_df.copy()
 
-    if listing_type != "?꾩껜":
+    if listing_type != "전체":
         raw_for_trade = raw_for_trade[raw_for_trade["listing_type"] == listing_type].copy()
 
-    trade_choices = ["?꾩껜"] + sorted(raw_for_trade["trade_type"].dropna().unique())
+    trade_choices = ["전체"] + sorted(raw_for_trade["trade_type"].dropna().unique())
 
     trade_type = st.sidebar.selectbox(
-        "嫄곕옒?좏삎",
+        "거래유형",
         trade_choices
     )
 
     st.sidebar.divider()
-    st.sidebar.write("### ?됱닔 吏곸젒 ?낅젰")
+    st.sidebar.write("### 평수 직접 입력")
 
     col_a, col_b = st.sidebar.columns(2)
 
     with col_a:
         min_pyeong = st.number_input(
-            "理쒖냼 ?됱닔",
+            "최소 평수",
             min_value=0.0,
             value=0.0,
             step=1.0,
@@ -751,21 +751,21 @@ else:
 
     with col_b:
         max_pyeong = st.number_input(
-            "理쒕? ?됱닔",
+            "최대 평수",
             min_value=0.0,
             value=999.0,
             step=1.0,
         )
 
-    st.sidebar.caption("??1??= 3.3058?〓줈 蹂?섑븯???꾩슜硫댁쟻 湲곗??쇰줈 怨꾩궛?⑸땲??")
+    st.sidebar.caption("※ 1평 = 3.3058㎡로 변환하여 전용면적 기준으로 계산합니다.")
 
-    st.sidebar.write("### 媛寃?吏곸젒 ?낅젰")
+    st.sidebar.write("### 가격 직접 입력")
 
     col_c, col_d = st.sidebar.columns(2)
 
     with col_c:
         min_price_manwon = st.number_input(
-            "理쒖냼 媛寃?留뚯썝)",
+            "최소 가격(만원)",
             min_value=0,
             value=0,
             step=1000,
@@ -773,20 +773,20 @@ else:
 
     with col_d:
         max_price_manwon = st.number_input(
-            "理쒕? 媛寃?留뚯썝)",
+            "최대 가격(만원)",
             min_value=0,
             value=9999999,
             step=1000,
         )
 
-    st.sidebar.caption("?? 3??= 30000, 5??= 50000, 10??= 100000")
+    st.sidebar.caption("예: 3억 = 30000, 5억 = 50000, 10억 = 100000")
 
     if min_pyeong > max_pyeong:
-        st.error("理쒖냼 ?됱닔媛 理쒕? ?됱닔蹂대떎 ?쎈땲??")
+        st.error("최소 평수가 최대 평수보다 큽니다.")
         st.stop()
 
     if min_price_manwon > max_price_manwon:
-        st.error("理쒖냼 媛寃⑹씠 理쒕? 媛寃⑸낫???쎈땲??")
+        st.error("최소 가격이 최대 가격보다 큽니다.")
         st.stop()
 
     filtered = calculate_custom_metrics(
@@ -800,82 +800,82 @@ else:
         max_price_manwon=max_price_manwon,
     )
 
-    area_group = f"吏곸젒?낅젰 {min_pyeong:g}~{max_pyeong:g}??
-    price_group = f"吏곸젒?낅젰 {min_price_manwon:,}~{max_price_manwon:,}留뚯썝"
+    area_group = f"직접입력 {min_pyeong:g}~{max_pyeong:g}평"
+    price_group = f"직접입력 {min_price_manwon:,}~{max_price_manwon:,}만원"
 
     condition_summary = (
         f"{data_role} / {listing_type} / {trade_type} / "
-        f"{min_pyeong:g}~{max_pyeong:g}??/ "
-        f"{min_price_manwon:,}~{max_price_manwon:,}留뚯썝"
+        f"{min_pyeong:g}~{max_pyeong:g}평 / "
+        f"{min_price_manwon:,}~{max_price_manwon:,}만원"
     )
 
 if filtered.empty:
-    st.warning("?좏깮??議곌굔???대떦?섎뒗 寃곌낵媛 ?놁뒿?덈떎.")
+    st.warning("선택한 조건에 해당하는 결과가 없습니다.")
     st.stop()
 
 filtered = reclassify_filtered_data(filtered, thresholds)
 
 # ============================================================
-# ?ъ씠?쒕컮 ?쒕낯 湲곗?
+# 사이드바 표본 기준
 # ============================================================
 st.sidebar.divider()
 
-st.sidebar.write("### ?꾩옱 ?곸슜 ?쒕낯 湲곗?")
+st.sidebar.write("### 현재 적용 표본 기준")
 st.sidebar.info(thresholds["label"])
-st.sidebar.markdown(f"- 議곌굔 異⑹” 留ㅻЪ ??**{thresholds['min_condition_listings']}媛??댁긽**")
-st.sidebar.markdown(f"- ?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??**{thresholds['min_avg_online_inventory']}媛??댁긽**")
-st.sidebar.markdown(f"- 7??愿痢?媛??留ㅻЪ ??**{thresholds['min_observable_7d']}媛??댁긽**")
+st.sidebar.markdown(f"- 조건 충족 매물 수 **{thresholds['min_condition_listings']}개 이상**")
+st.sidebar.markdown(f"- 평균 기존 온라인 매물 수 **{thresholds['min_avg_online_inventory']}개 이상**")
+st.sidebar.markdown(f"- 7일 관측 가능 매물 수 **{thresholds['min_observable_7d']}개 이상**")
 
 st.sidebar.divider()
 
-st.sidebar.write("### ?됱긽 ?섎?")
-st.sidebar.markdown("?뵶 **湲고쉶 留롮?留?鍮좊Ⅸ 寃곗젙 ?꾩슂**")
-st.sidebar.markdown("?뵷 **?좏깮 媛?μ꽦???믪? 吏??*")
-st.sidebar.markdown("?윢 **留ㅻЪ ?쒕Ъ怨?寃쎌웳 鍮좊Ⅸ 吏??*")
-st.sidebar.markdown("??**留ㅻЪ ?쒕Ъ吏留?寃???쒓컙 ?덈뒗 吏??*")
-st.sidebar.markdown("??**?쒕낯 遺議?吏??*")
+st.sidebar.write("### 색상 의미")
+st.sidebar.markdown("🔴 **기회 많지만 빠른 결정 필요**")
+st.sidebar.markdown("🔵 **선택 가능성이 높은 지역**")
+st.sidebar.markdown("🟣 **매물 드물고 경쟁 빠른 지역**")
+st.sidebar.markdown("⚪ **매물 드물지만 검토 시간 있는 지역**")
+st.sidebar.markdown("⚫ **표본 부족 지역**")
 
 # ============================================================
-# ?좏깮 議곌굔 ?쒖떆
+# 선택 조건 표시
 # ============================================================
-st.subheader("?좏깮 議곌굔")
+st.subheader("선택 조건")
 st.write(f"**{condition_summary}**")
 
 st.caption(
-    f"議곌굔 ?낅젰 諛⑹떇: {condition_mode} / "
-    f"?꾩옱 ?쒕낯 湲곗?: {thresholds['label']} "
+    f"조건 입력 방식: {condition_mode} / "
+    f"현재 표본 기준: {thresholds['label']} "
     f"({thresholds['min_condition_listings']} / "
     f"{thresholds['min_avg_online_inventory']} / "
     f"{thresholds['min_observable_7d']})"
 )
 
 total_regions = len(filtered)
-available_regions = (filtered["sample_status"] == "遺꾩꽍 媛??).sum()
-low_sample_regions = (filtered["sample_status"] == "?쒕낯 遺議?).sum()
+available_regions = (filtered["sample_status"] == "분석 가능").sum()
+low_sample_regions = (filtered["sample_status"] == "표본 부족").sum()
 avg_disappear_7d = filtered.loc[
-    filtered["sample_status"] == "遺꾩꽍 媛??,
+    filtered["sample_status"] == "분석 가능",
     "disappeared_within_7d_pct"
 ].mean()
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("?띾㈃????, f"{total_regions:,}媛?)
-col2.metric("遺꾩꽍 媛??吏??, f"{available_regions:,}媛?)
-col3.metric("?쒕낯 遺議?吏??, f"{low_sample_regions:,}媛?)
+col1.metric("읍면동 수", f"{total_regions:,}개")
+col2.metric("분석 가능 지역", f"{available_regions:,}개")
+col3.metric("표본 부족 지역", f"{low_sample_regions:,}개")
 col4.metric(
-    "?됯퇏 7???대궡 ?뚮㈇ 鍮꾩쑉",
+    "평균 7일 이내 소멸 비율",
     "-" if pd.isna(avg_disappear_7d) else f"{avg_disappear_7d:.1f}%"
 )
 
 st.divider()
 
 # ============================================================
-# ?ㅼ젣 ?띾㈃??吏??
+# 실제 읍면동 지도
 # ============================================================
-st.subheader("?띾㈃??吏??)
+st.subheader("읍면동 지도")
 
 show_sample_low_on_map = st.checkbox(
-    "吏?꾩뿉 ?쒕낯 遺議?吏??룄 ?쒖떆",
+    "지도에 표본 부족 지역도 표시",
     value=True
 )
 
@@ -888,22 +888,22 @@ map_geojson = make_map_geojson(
 map_region_count = len(map_geojson.get("features", []))
 
 if map_region_count == 0:
-    st.warning("?꾩옱 議곌굔?먯꽌 吏?꾩뿉 ?쒖떆?????덈뒗 ?띾㈃?숈씠 ?놁뒿?덈떎.")
+    st.warning("현재 조건에서 지도에 표시할 수 있는 읍면동이 없습니다.")
 else:
-    st.caption(f"吏???쒖떆 ?띾㈃???? {map_region_count:,}媛?)
+    st.caption(f"지도 표시 읍면동 수: {map_region_count:,}개")
     show_pydeck_map(map_geojson)
 
 st.caption(
-    "???됱긽???녿뒗 吏??? ?꾩옱 議곌굔?먯꽌 遺꾩꽍 ?곗씠?곌? ?녾굅??寃쎄퀎? ?곗씠?곌? 留ㅼ묶?섏? ?딆? 吏??엯?덈떎. "
-    "寃???吏??? ?곗씠?곕뒗 ?덉쑝???쒕낯 湲곗???異⑹”?섏? 紐삵븳 吏??엯?덈떎."
+    "※ 색상이 없는 지역은 현재 조건에서 분석 데이터가 없거나 경계와 데이터가 매칭되지 않은 지역입니다. "
+    "검은색 지역은 데이터는 있으나 표본 기준을 충족하지 못한 지역입니다."
 )
 
 st.divider()
 
 # ============================================================
-# 吏???됱긽 遺꾨쪟 寃곌낵
+# 지도 색상 분류 결과
 # ============================================================
-st.subheader("吏???됱긽 遺꾨쪟 寃곌낵")
+st.subheader("지도 색상 분류 결과")
 
 label_counts = (
     filtered["map_label"]
@@ -914,27 +914,27 @@ label_counts = (
     .reset_index()
 )
 
-label_counts.columns = ["吏???좏삎", "?띾㈃????]
+label_counts.columns = ["지역 유형", "읍면동 수"]
 
 cols = st.columns(5)
 
 for i, row in label_counts.iterrows():
-    label = row["吏???좏삎"]
-    count = int(row["?띾㈃????])
+    label = row["지역 유형"]
+    count = int(row["읍면동 수"])
 
     with cols[i]:
         st.markdown(make_color_badge(label), unsafe_allow_html=True)
-        st.metric("?띾㈃????, f"{count:,}")
+        st.metric("읍면동 수", f"{count:,}")
 
 st.divider()
 
 # ============================================================
-# 湲고쉶???믪? ?띾㈃??Top 10
+# 기회성 높은 읍면동 Top 10
 # ============================================================
-st.subheader("湲고쉶???믪? ?띾㈃??Top 10")
-st.caption("湲곗?: 湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??)
+st.subheader("기회성 높은 읍면동 Top 10")
+st.caption("기준: 기존 온라인 매물 100건당 주당 신규 등장 매물 수")
 
-available_df = filtered[filtered["sample_status"] == "遺꾩꽍 媛??].copy()
+available_df = filtered[filtered["sample_status"] == "분석 가능"].copy()
 
 top_opportunity = (
     available_df
@@ -944,7 +944,7 @@ top_opportunity = (
 )
 
 if top_opportunity.empty:
-    st.info("遺꾩꽍 媛?ν븳 ?띾㈃?숈씠 ?놁뒿?덈떎.")
+    st.info("분석 가능한 읍면동이 없습니다.")
 else:
     chart_top = top_opportunity[
         ["region_dong", "new_per_100_existing_weekly"]
@@ -965,56 +965,56 @@ else:
     ].copy()
 
     show_top.columns = [
-        "?띾㈃??,
-        "議곌굔 異⑹” 留ㅻЪ ??,
-        "?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??,
-        "二쇰떦 ?좉퇋 留ㅻЪ ??,
-        "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??,
-        "7???대궡 ?뚮㈇ 鍮꾩쑉(%)",
-        "吏???좏삎",
+        "읍면동",
+        "조건 충족 매물 수",
+        "평균 기존 온라인 매물 수",
+        "주당 신규 매물 수",
+        "기존 온라인 매물 100건당 주당 신규 등장 매물 수",
+        "7일 이내 소멸 비율(%)",
+        "지역 유형",
     ]
 
-    show_top["?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??] = show_top["?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??].round(2)
-    show_top["二쇰떦 ?좉퇋 留ㅻЪ ??] = show_top["二쇰떦 ?좉퇋 留ㅻЪ ??].round(2)
-    show_top["湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??] = show_top[
-        "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??
+    show_top["평균 기존 온라인 매물 수"] = show_top["평균 기존 온라인 매물 수"].round(2)
+    show_top["주당 신규 매물 수"] = show_top["주당 신규 매물 수"].round(2)
+    show_top["기존 온라인 매물 100건당 주당 신규 등장 매물 수"] = show_top[
+        "기존 온라인 매물 100건당 주당 신규 등장 매물 수"
     ].round(2)
-    show_top["7???대궡 ?뚮㈇ 鍮꾩쑉(%)"] = show_top["7???대궡 ?뚮㈇ 鍮꾩쑉(%)"].round(2)
+    show_top["7일 이내 소멸 비율(%)"] = show_top["7일 이내 소멸 비율(%)"].round(2)
 
     st.dataframe(show_top, use_container_width=True, hide_index=True)
 
 st.divider()
 
 # ============================================================
-# ?띾㈃?숇퀎 ?꾩껜 寃곌낵
+# 읍면동별 전체 결과
 # ============================================================
-st.subheader("?띾㈃?숇퀎 ?꾩껜 寃곌낵")
+st.subheader("읍면동별 전체 결과")
 
 show_only_available = st.checkbox(
-    "遺꾩꽍 媛??吏??쭔 蹂닿린",
+    "분석 가능 지역만 보기",
     value=True
 )
 
 sort_option = st.selectbox(
-    "?뺣젹 湲곗?",
+    "정렬 기준",
     [
-        "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??,
-        "7???대궡 ?뚮㈇ 鍮꾩쑉",
-        "議곌굔 異⑹” 留ㅻЪ ??,
-        "吏??챸",
+        "기존 온라인 매물 100건당 주당 신규 등장 매물 수",
+        "7일 이내 소멸 비율",
+        "조건 충족 매물 수",
+        "지역명",
     ]
 )
 
 result_table = filtered.copy()
 
 if show_only_available:
-    result_table = result_table[result_table["sample_status"] == "遺꾩꽍 媛??]
+    result_table = result_table[result_table["sample_status"] == "분석 가능"]
 
-if sort_option == "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??:
+if sort_option == "기존 온라인 매물 100건당 주당 신규 등장 매물 수":
     result_table = result_table.sort_values("new_per_100_existing_weekly", ascending=False)
-elif sort_option == "7???대궡 ?뚮㈇ 鍮꾩쑉":
+elif sort_option == "7일 이내 소멸 비율":
     result_table = result_table.sort_values("disappeared_within_7d_pct", ascending=False)
-elif sort_option == "議곌굔 異⑹” 留ㅻЪ ??:
+elif sort_option == "조건 충족 매물 수":
     result_table = result_table.sort_values("condition_listing_count", ascending=False)
 else:
     result_table = result_table.sort_values("region_dong")
@@ -1036,24 +1036,24 @@ result_table_show = result_table[
 ].copy()
 
 result_table_show.columns = [
-    "?띾㈃??,
-    "議곌굔 異⑹” 留ㅻЪ ??,
-    "?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??,
-    "二쇰떦 ?좉퇋 留ㅻЪ ??,
-    "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??,
-    "7??愿痢?媛??留ㅻЪ ??,
-    "7???대궡 ?뚮㈇ 留ㅻЪ ??,
-    "7???대궡 ?뚮㈇ 鍮꾩쑉(%)",
-    "?쒕낯 ?곹깭",
-    "?쒕낯 遺議??ъ쑀",
-    "吏???좏삎",
+    "읍면동",
+    "조건 충족 매물 수",
+    "평균 기존 온라인 매물 수",
+    "주당 신규 매물 수",
+    "기존 온라인 매물 100건당 주당 신규 등장 매물 수",
+    "7일 관측 가능 매물 수",
+    "7일 이내 소멸 매물 수",
+    "7일 이내 소멸 비율(%)",
+    "표본 상태",
+    "표본 부족 사유",
+    "지역 유형",
 ]
 
 round_cols = [
-    "?됯퇏 湲곗〈 ?⑤씪??留ㅻЪ ??,
-    "二쇰떦 ?좉퇋 留ㅻЪ ??,
-    "湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??,
-    "7???대궡 ?뚮㈇ 鍮꾩쑉(%)",
+    "평균 기존 온라인 매물 수",
+    "주당 신규 매물 수",
+    "기존 온라인 매물 100건당 주당 신규 등장 매물 수",
+    "7일 이내 소멸 비율(%)",
 ]
 
 for c in round_cols:
@@ -1069,7 +1069,7 @@ st.dataframe(
 csv = result_table_show.to_csv(index=False, encoding="utf-8-sig")
 
 st.download_button(
-    label="?꾩옱 議곌굔 寃곌낵 CSV ?ㅼ슫濡쒕뱶",
+    label="현재 조건 결과 CSV 다운로드",
     data=csv,
     file_name="filtered_region_metrics.csv",
     mime="text/csv"
@@ -1078,21 +1078,21 @@ st.download_button(
 st.divider()
 
 # ============================================================
-# 吏???댁꽍
+# 지표 해석
 # ============================================================
-st.subheader("吏???댁꽍")
+st.subheader("지표 해석")
 
 st.markdown(
     """
-- **異붿쿇 湲곗? ?ъ슜**? 泥섏쓬 吏묒쓣 援ы븯???ъ슜?먮? ?꾪빐 硫댁쟻?? 媛寃⑸?瑜?媛꾨떒???좏깮?섎뒗 諛⑹떇?낅땲??
-- **?됱닔쨌媛寃?吏곸젒 ?낅젰**? ?먰븯???됱닔? ?덉궛 踰붿쐞瑜??뚭퀬 ?덈뒗 ?ъ슜?먮? ?꾪븳 諛⑹떇?낅땲??
-- 吏곸젒 ?낅젰 紐⑤뱶?먯꽌???ъ슜?먭? ?낅젰???됱닔? 媛寃?踰붿쐞瑜?湲곗??쇰줈 ?먮낯 ?쒖????곗씠?곕? ?ㅼ떆 ?꾪꽣留곹븳 ???띾㈃?숇퀎 吏?쒕? 利됱꽍 怨꾩궛?⑸땲??
-- **湲곗〈 ?⑤씪??留ㅻЪ 100嫄대떦 二쇰떦 ?좉퇋 ?깆옣 留ㅻЪ ??*??吏??퀎 留ㅻЪ 洹쒕え 李⑥씠瑜?蹂댁젙?섍린 ?꾪븳 ?듭떖 吏?쒖엯?덈떎.
-- 媛믪씠 ?믪쓣?섎줉 湲곗〈 留ㅻЪ 洹쒕え ?鍮???留ㅻЪ???먯＜ ?깆옣?섎뒗 吏??엯?덈떎.
-- **7???대궡 ?뚮㈇ 鍮꾩쑉**? 留ㅻЪ???깆옣????吏㏃? 湲곌컙 ?덉뿉 ?щ씪吏???뺣룄瑜??섑??낅땲??
-- **?ㅼ씠踰??꾪뙆??*??留ㅻЪ?됱씠 留롪린 ?뚮Ц??30 / 30 / 30 湲곗????곸슜?덉뒿?덈떎.
-- **吏곷갑 鍮꾩븘?뚰듃**???띾㈃???⑥쐞 ?쒕낯???묎린 ?뚮Ц??10 / 5 / 10 ?꾪솕 湲곗????곸슜?덉뒿?덈떎.
-- 寃???吏??? ?곗씠?곕뒗 ?덉쑝???쒕낯 湲곗???異⑹”?섏? 紐삵븳 吏??엯?덈떎.
-- ?됱긽???녿뒗 吏??? ?꾩옱 議곌굔?먯꽌 遺꾩꽍 ?곗씠?곌? ?녾굅??寃쎄퀎? ?곗씠?곌? 留ㅼ묶?섏? ?딆? 吏??엯?덈떎.
+- **추천 기준 사용**은 처음 집을 구하는 사용자를 위해 면적대와 가격대를 간단히 선택하는 방식입니다.
+- **평수·가격 직접 입력**은 원하는 평수와 예산 범위를 알고 있는 사용자를 위한 방식입니다.
+- 직접 입력 모드에서는 사용자가 입력한 평수와 가격 범위를 기준으로 원본 표준화 데이터를 다시 필터링한 뒤 읍면동별 지표를 즉석 계산합니다.
+- **기존 온라인 매물 100건당 주당 신규 등장 매물 수**는 지역별 매물 규모 차이를 보정하기 위한 핵심 지표입니다.
+- 값이 높을수록 기존 매물 규모 대비 새 매물이 자주 등장하는 지역입니다.
+- **7일 이내 소멸 비율**은 매물이 등장한 뒤 짧은 기간 안에 사라지는 정도를 나타냅니다.
+- **네이버 아파트**는 매물량이 많기 때문에 30 / 30 / 30 기준을 적용했습니다.
+- **직방 비아파트**는 읍면동 단위 표본이 작기 때문에 10 / 5 / 10 완화 기준을 적용했습니다.
+- 검은색 지역은 데이터는 있으나 표본 기준을 충족하지 못한 지역입니다.
+- 색상이 없는 지역은 현재 조건에서 분석 데이터가 없거나 경계와 데이터가 매칭되지 않은 지역입니다.
 """
 )
