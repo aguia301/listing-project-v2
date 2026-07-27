@@ -1,0 +1,60 @@
+﻿================================================================================
+06 확장형 경량화 컬럼 보고서
+================================================================================
+
+목적:
+- 웹 배포를 위해 CSV를 압축한다.
+- 현재 앱 계산에 필요한 필수 컬럼은 유지한다.
+- 향후 확장 가능성이 있는 층수, 단지명, 좌표, 방 개수, 관리비, 주차, 역세권 관련 컬럼도 원본에 존재하면 함께 보존한다.
+
+[NAVER]
+- 원본 컬럼 수: 24
+- 경량화 보존 컬럼 수: 19
+- 필수 컬럼 누락: []
+
+보존 컬럼:
+  - listing_id
+  - listing_type
+  - trade_type
+  - sido
+  - sigungu
+  - eupmyeondong
+  - region_dong
+  - appeared_date
+  - last_seen
+  - disappeared_date
+  - is_active_period_end
+  - analysis_price_manwon
+  - exclusive_area_m2
+  - source_platform
+  - observed_days
+  - calendar_span_days
+  - maintenance_fee_manwon
+  - lat
+  - lng
+
+[ZIGBANG]
+- 원본 컬럼 수: 24
+- 경량화 보존 컬럼 수: 19
+- 필수 컬럼 누락: []
+
+보존 컬럼:
+  - listing_id
+  - listing_type
+  - trade_type
+  - sido
+  - sigungu
+  - eupmyeondong
+  - region_dong
+  - appeared_date
+  - last_seen
+  - disappeared_date
+  - is_active_period_end
+  - analysis_price_manwon
+  - exclusive_area_m2
+  - source_platform
+  - observed_days
+  - calendar_span_days
+  - maintenance_fee_manwon
+  - lat
+  - lng
