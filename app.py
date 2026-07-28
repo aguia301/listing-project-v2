@@ -613,7 +613,7 @@ def show_pydeck_map(map_geojson):
         map_style="light",
     )
 
-    st.pydeck_chart(deck, use_container_width=True)
+    st.pydeck_chart(deck, width="stretch")
 
 
 # ============================================================
@@ -876,7 +876,7 @@ st.subheader("읍면동 지도")
 
 show_sample_low_on_map = st.checkbox(
     "지도에 표본 부족 지역도 표시",
-    value=True
+    value=False
 )
 
 map_geojson = make_map_geojson(
@@ -981,7 +981,7 @@ else:
     ].round(2)
     show_top["7일 이내 소멸 비율(%)"] = show_top["7일 이내 소멸 비율(%)"].round(2)
 
-    st.dataframe(show_top, use_container_width=True, hide_index=True)
+    st.dataframe(show_top, width="stretch", hide_index=True)
 
 st.divider()
 
@@ -1061,7 +1061,7 @@ for c in round_cols:
 
 st.dataframe(
     result_table_show,
-    use_container_width=True,
+    width="stretch",
     height=500,
     hide_index=True
 )
